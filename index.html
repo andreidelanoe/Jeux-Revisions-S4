@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Jeux de révision — Architecture et histoire de l’art</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 950px;
+      margin: 30px auto;
+      padding: 0 16px;
+      line-height: 1.5;
+      background: #f7f7f7;
+      color: #222;
+    }
+
+    .card {
+      background: white;
+      border: 1px solid #ddd;
+      border-radius: 10px;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+      margin-bottom: 16px;
+    }
+
+    h1 { margin-bottom: 6px; }
+
+    .question-item {
+      font-size: 1.6rem;
+      font-weight: bold;
+      margin: 12px 0;
+      color: #111;
+    }
+
+    label {
+      display: block;
+      margin-top: 14px;
+      font-weight: bold;
+    }
+
+    input, select, button {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 10px;
+      margin-top: 6px;
+      font-size: 1rem;
+      border-radius: 6px;
+      border: 1px solid #bbb;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      font-weight: bold;
+      margin-top: 18px;
+      background: #222;
+      color: white;
+    }
+
+    button.secondary { background: #666; }
+
+    .result {
+      margin-top: 18px;
+      padding: 14px;
+      border-radius: 8px;
+      background: #f0f0f0;
+    }
+
+    .good { color: #087a2f; font-weight: bold; }
+    .bad { color: #b00020; font-weight: bold; }
+
+    .small {
+      color: #666;
+      font-size: 0.95rem;
+      font-weight: normal;
+    }
+
+    .score {
+      font-weight: bold;
+      margin-top: 10px;
+    }
+
+    .button-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .choice-button {
+      width: auto;
+      margin-top: 0;
+      padding: 8px 12px;
+      background: #e9e9e9;
+      color: #222;
+      border: 1px solid #ccc;
+    }
+
+    .choice-button.active {
+      background: #222;
+      color: white;
+      border-color: #222;
+    }
+
+    .mode-info {
+      margin-top: 10px;
+      font-weight: bold;
+    }
+
+    .two-buttons {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    @media (max-width: 650px) {
+      .two-buttons { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <h1>Jeux de révision</h1>
+  <p class="small">Un seul fichier HTML pour t’entraîner soit en histoire de l’architecture, soit en histoire de l’art. Choisis le jeu, puis le thème, ou mélange tout.</p>
+
+  <div class="card">
+    <strong>Choisir le jeu</strong>
+    <div class="two-buttons" style="margin-top: 12px;">
+      <button id="architectureGameButton" class="choice-button active" type="button">Architecture</button>
+      <button id="artGameButton" class="choice-button" type="button">Histoire de l’art</button>
+    </div>
+    <div id="gameInfo" class="mode-info small">Jeu actuel : Architecture</div>
+  </div>
+
+  <div class="card">
+    <strong>Mode de jeu</strong>
+    <div id="modeButtons" class="button-row"></div>
+    <div id="modeInfo" class="mode-info small">Mode actuel : tout mélangé</div>
+  </div>
+
+  <div class="card">
+    <div id="questionLabel" class="small">Bâtiment à identifier :</div>
+    <div id="questionItem" class="question-item">Chargement...</div>
+
+    <label for="themeAnswer">Thème du cours</label>
+    <select id="themeAnswer"></select>
+
+    <label id="creatorLabel" for="creatorAnswer">Architecte</label>
+    <input id="creatorAnswer" type="text" placeholder="Ex. Auguste Perret" autocomplete="off" />
+
+    <label for="movementAnswer">Mouvement simplifié</label>
+    <select id="movementAnswer"></select>
+
+    <label id="otherItemLabel" for="otherItemAnswer">Autre bâtiment associé <span class="small">(entraînement libre, non noté)</span></label>
+    <input id="otherItemAnswer" type="text" placeholder="Ex. Notre-Dame du Raincy, ou un autre bâtiment que tu connais" autocomplete="off" />
+
+    <button id="checkButton">Corriger</button>
+    <button id="nextButton" class="secondary">Nouvelle question</button>
+
+    <div id="result" class="result" style="display:none;"></div>
+    <div id="score" class="score">Score : 0 / 0</div>
+  </div>
+
+  <script>
+    const architectureRows = [
+      { theme: "Béton", creator: "Auguste Perret", movement1: "Béton rationaliste", movement2: "Ossature", item1: "Immeuble rue Franklin", item2: "Notre-Dame du Raincy" },
+      { theme: "Béton", creator: "Pier Luigi Nervi", movement1: "Béton structurel", movement2: "Coques", item1: "Petit Palais des sports de Rome", item2: "Palais des expositions de Turin" },
+      { theme: "Béton", creator: "Tadao Ando", movement1: "Béton minimaliste", movement2: "Lumière", item1: "Maison Azuma", item2: "Église de la Lumière" },
+      { theme: "Acier", creator: "Ludwig Mies van der Rohe", movement1: "Modernisme", movement2: "Acier-verre", item1: "Farnsworth House", item2: "Neue Nationalgalerie" },
+      { theme: "Acier", creator: "Jean Prouvé", movement1: "Préfabrication", movement2: "Acier", item1: "Maison du Peuple de Clichy", item2: "Maison tropicale" },
+      { theme: "Acier", creator: "Santiago Calatrava", movement1: "Structure expressive", movement2: "Acier", item1: "Gare TGV Lyon-Saint-Exupéry", item2: "Gare de Stadelhofen" },
+      { theme: "Pays nordiques", creator: "Erik Gunnar Asplund", movement1: "Néoclassicisme nordique", movement2: "Fonctionnalisme", item1: "Bibliothèque municipale de Stockholm", item2: "Chapelle des Bois" },
+      { theme: "Pays nordiques", creator: "Sigurd Lewerentz", movement1: "Néoclassicisme nordique", movement2: "Religieux moderne", item1: "Cimetière d’Enskede", item2: "St Mark’s Church" },
+      { theme: "Pays nordiques", creator: "Sven Markelius", movement1: "Fonctionnalisme", movement2: "—", item1: "Exposition de Stockholm 1930", item2: "—" },
+      { theme: "Pays nordiques", creator: "Arne Korsmo", movement1: "Modernisme norvégien", movement2: "—", item1: "Villa Dammann", item2: "Villa Stenersen" },
+      { theme: "Pays nordiques", creator: "Alvar Aalto", movement1: "Fonctionnalisme humanisé", movement2: "Modernisme organique", item1: "Sanatorium de Paimio", item2: "Hôtel de ville de Säynätsalo" },
+      { theme: "Pays nordiques", creator: "Arne Jacobsen", movement1: "Modernisme danois", movement2: "Fonctionnalisme raffiné", item1: "Hôtel de ville d’Aarhus", item2: "Banque nationale du Danemark" },
+      { theme: "Pays nordiques", creator: "Erik Møller", movement1: "Fonctionnalisme danois", movement2: "—", item1: "Hôtel de ville d’Aarhus", item2: "—" },
+      { theme: "Pays nordiques", creator: "Jørn Utzon", movement1: "Vernaculaire moderne", movement2: "Expression organique", item1: "Opéra de Sydney", item2: "Église de Bagsværd" },
+      { theme: "Pays nordiques", creator: "Knut Knutsen", movement1: "Modernisme norvégien", movement2: "Identité nationale", item1: "Pavillon de la Norvège, Paris 1937", item2: "Maison du Peuple d’Oslo" },
+      { theme: "Pays nordiques", creator: "Kjell Lund", movement1: "Religieux moderne", movement2: "Corbuséisme", item1: "Église Saint-Hallvard", item2: "Église Saint-Magnus" },
+      { theme: "Pays nordiques", creator: "Nils Slaatto", movement1: "Religieux moderne", movement2: "Corbuséisme", item1: "Église Saint-Hallvard", item2: "Église Saint-Magnus" },
+      { theme: "Pays nordiques", creator: "Reima Pietilä", movement1: "Organicisme finlandais", movement2: "Expression organique", item1: "Syndicat des étudiants d’Espoo", item2: "Bibliothèque municipale de Tampere" },
+      { theme: "Pays nordiques", creator: "Raili Paatelainen", movement1: "Organicisme finlandais", movement2: "Expression organique", item1: "Syndicat des étudiants d’Espoo", item2: "Bibliothèque municipale de Tampere" },
+      { theme: "Pays nordiques", creator: "Carl Nyrén", movement1: "Modernisme suédois", movement2: "Bois-lumière", item1: "Église de Gottsunda", item2: "Extension du musée de Jönköping" },
+      { theme: "Pays nordiques", creator: "Henning Larsen", movement1: "Structuralisme nordique", movement2: "Modernisme", item1: "Campus de Dragvoll", item2: "Ministère des Affaires étrangères à Riyad" },
+      { theme: "Japon", creator: "Maurice Sauzet", movement1: "Japonisme", movement2: "Architecture naturelle", item1: "—", item2: "—" },
+      { theme: "Japon", creator: "Antonin Raymond", movement1: "Modernité adaptée au Japon", movement2: "Médiateur occidental", item1: "Reinanzaka House", item2: "Maison d’été de Karuizawa" },
+      { theme: "Japon", creator: "Frank Lloyd Wright", movement1: "Organique", movement2: "Influence occidentale", item1: "Hôtel impérial de Tokyo", item2: "—" },
+      { theme: "Japon", creator: "Kikuji Ishimoto", movement1: "Bauhaus", movement2: "Modernisme", item1: "Magasins Shirokiya", item2: "—" },
+      { theme: "Japon", creator: "Mamoru Yamada", movement1: "Expressionnisme", movement2: "Tradition moderne", item1: "Senju Building", item2: "Nippon Budokan" },
+      { theme: "Japon", creator: "Bruno Taut", movement1: "Théorie", movement2: "Tradition japonaise moderne", item1: "Villa impériale de Katsura", item2: "—" },
+      { theme: "Japon", creator: "Walter Gropius", movement1: "Bauhaus", movement2: "Lecture de Katsura", item1: "Villa impériale de Katsura", item2: "—" },
+      { theme: "Japon", creator: "Junzō Sakakura", movement1: "Corbuséisme", movement2: "Modernité japonaise", item1: "Pavillon du Japon, Paris 1937", item2: "Musée d’art moderne de Kamakura" },
+      { theme: "Japon", creator: "Kunio Maekawa", movement1: "Corbuséisme", movement2: "Béton moderne", item1: "Harumi Flats", item2: "Tokyo Bunka Kaikan" },
+      { theme: "Japon", creator: "Le Corbusier", movement1: "Modernisme", movement2: "Corbuséisme", item1: "Musée national d’art occidental de Tokyo", item2: "—" },
+      { theme: "Japon", creator: "Takamasa Yoshizaka", movement1: "Brutalisme japonais", movement2: "Corbuséisme", item1: "Hôtel de ville de Gōtsu", item2: "Inter-University Seminar House" },
+      { theme: "Japon", creator: "Kenzō Tange", movement1: "Synthèse moderne", movement2: "Technologie", item1: "Musée de la Paix d’Hiroshima", item2: "Gymnases nationaux de Yoyogi" },
+      { theme: "Japon", creator: "Kiyonori Kikutake", movement1: "Métabolisme", movement2: "Ville-organisme", item1: "Marine City", item2: "Centre municipal de Miyakonojō" },
+      { theme: "Japon", creator: "Kisho Kurokawa", movement1: "Métabolisme", movement2: "Capsules", item1: "Helix City", item2: "Nakagin Capsule Tower" },
+      { theme: "Japon", creator: "Arata Isozaki", movement1: "Post-métabolisme", movement2: "Abstraction", item1: "Musée d’art moderne de Gunma", item2: "—" },
+      { theme: "Japon", creator: "Fumihiko Maki", movement1: "Modernisme japonais", movement2: "International", item1: "Musée d’art Iwasaki", item2: "—" },
+      { theme: "Japon", creator: "Toyo Ito", movement1: "Architecture technologique", movement2: "Fluidité", item1: "Médiathèque de Sendai", item2: "—" },
+      { theme: "Iran", creator: "Mirza Mehdi Khan Shaghaghi", movement1: "Tradition moderne", movement2: "Transfert Europe-Iran", item1: "Mosquée Sepahsalar", item2: "Assemblée nationale de Téhéran" },
+      { theme: "Iran", creator: "Nikolaï Markov", movement1: "Éclectisme", movement2: "Irano-européen", item1: "Hôtel de ville de Téhéran", item2: "—" },
+      { theme: "Iran", creator: "André Godard", movement1: "Patrimoine", movement2: "Tradition moderne", item1: "Musée de l’Iran antique", item2: "Mausolée de Hâfez" },
+      { theme: "Iran", creator: "Maxime Siroux", movement1: "Tradition moderne", movement2: "Distribution moderne", item1: "Bibliothèque nationale d’Iran", item2: "Lycée Iranshahr" },
+      { theme: "Iran", creator: "Mohsen Foroughi", movement1: "Tradition moderne", movement2: "Modernisme", item1: "Tombeau de Sa’di", item2: "Bâtiment du Sénat" },
+      { theme: "Iran", creator: "Roland Dubrulle", movement1: "Modernisme", movement2: "Art déco", item1: "Club des étudiants de l’Université de Téhéran", item2: "Stade Amdjadieh" },
+      { theme: "Iran", creator: "Vartan Hovansian", movement1: "Modernisme", movement2: "Influence française", item1: "Lycée des jeunes filles de Téhéran", item2: "Banque Sepah" },
+      { theme: "Iran", creator: "Abdol-Aziz Farmanfarmaian", movement1: "Modernisme", movement2: "Grande agence", item1: "Tours résidentielles Saman", item2: "Musée du Tapis" },
+      { theme: "Iran", creator: "Bahman Paknia", movement1: "Modernisme universitaire", movement2: "—", item1: "Bibliothèque centrale de l’Université de Téhéran", item2: "—" },
+      { theme: "Iran", creator: "Mohammad-Reza Moghtader", movement1: "Modernisme", movement2: "Tradition moderne", item1: "Hôtel Caravansérail d’Abadan", item2: "Bibliothèque centrale de l’Université de Shiraz" },
+      { theme: "Iran", creator: "Fernand Pouillon", movement1: "Modernisme importé", movement2: "Monumentalité", item1: "Gare de Tabriz", item2: "Gare de Mashhad" },
+      { theme: "Iran", creator: "Jean Dubuisson", movement1: "Modernisme international", movement2: "Tours", item1: "Résidence ASP", item2: "Tour Sepehr" },
+      { theme: "Iran", creator: "Houshang Seihoun", movement1: "Tradition moderne", movement2: "Monuments", item1: "Mausolée d’Avicenne", item2: "Mausolée de Khayyam" },
+      { theme: "Iran", creator: "Hossein Amanat", movement1: "Symbole national moderne", movement2: "Tradition monumentale", item1: "Tour Shah-yad / Tour de la Liberté", item2: "—" },
+      { theme: "Iran", creator: "Ali Sardar Afkhami", movement1: "Tradition moderne", movement2: "Structure", item1: "Théâtre de la ville de Téhéran", item2: "Assemblée nationale d’Iran" },
+      { theme: "Iran", creator: "Kamran Diba", movement1: "Typologie traditionnelle", movement2: "Espace public", item1: "Musée d’Art contemporain de Téhéran", item2: "Shafagh Park" },
+      { theme: "Iran", creator: "Nader Ardalan", movement1: "Typologie traditionnelle", movement2: "Cour-jardin", item1: "Centre des études de gestion de Téhéran", item2: "Siège du groupe Behshar" }
+    ];
+
+    const artRows = [
+      { theme: "Expressionnisme abstrait américain", creator: "Jackson Pollock", movement1: "Action Painting", movement2: "Expressionnisme abstrait américain", item1: "Full Fathom Five", item2: "One: Number 31, 1950" },
+      { theme: "Expressionnisme abstrait américain", creator: "Jackson Pollock", movement1: "Action Painting", movement2: "Entre figuration et abstraction", item1: "The She-Wolf / La Louve", item2: "Mural" },
+      { theme: "Expressionnisme abstrait américain", creator: "Willem de Kooning", movement1: "Action Painting", movement2: "Expressionnisme abstrait américain", item1: "Woman I", item2: "A Tree in Naples" },
+      { theme: "Expressionnisme abstrait américain", creator: "Mark Rothko", movement1: "Color Field", movement2: "Expressionnisme abstrait américain", item1: "No. 5/No. 22", item2: "Chapelle Rothko" },
+      { theme: "Expressionnisme abstrait américain", creator: "Henri Matisse", movement1: "Modernisme", movement2: "Référence pour le Color Field", item1: "L’Atelier rouge", item2: "—" },
+      { theme: "Expressionnisme abstrait américain", creator: "Claude Monet", movement1: "Impressionnisme tardif", movement2: "Référence pour l’abstraction américaine", item1: "Saule pleureur", item2: "Nymphéas" },
+      { theme: "Expressionnisme abstrait américain", creator: "Sam Francis", movement1: "Deuxième génération expressionniste abstraite", movement2: "Color Field élargi", item1: "Towards Black", item2: "Blue" },
+      { theme: "Expressionnisme abstrait américain", creator: "Joan Mitchell", movement1: "Deuxième génération expressionniste abstraite", movement2: "Abstraction lyrique", item1: "Quatuor II for Betsy Jolas", item2: "Two Pianos" },
+      { theme: "Pop Art", creator: "Eduardo Paolozzi", movement1: "Pop Art britannique", movement2: "Collage", item1: "J’ai été le jouet d’un riche", item2: "Bunk!" },
+      { theme: "Pop Art", creator: "Richard Hamilton", movement1: "Pop Art britannique", movement2: "Independent Group", item1: "Just what is it that makes today’s homes so different, so appealing?", item2: "—" },
+      { theme: "Pop Art", creator: "Roy Lichtenstein", movement1: "Pop Art américain", movement2: "Bande dessinée / points Benday", item1: "Look Mickey", item2: "Drowning Girl / La fille qui se noie" },
+      { theme: "Pop Art", creator: "James Rosenquist", movement1: "Pop Art américain", movement2: "Culture publicitaire", item1: "President Elect", item2: "Hey! Let’s Go for a Ride!" },
+      { theme: "Pop Art", creator: "Andy Warhol", movement1: "Pop Art américain", movement2: "Sérigraphie / culture de masse", item1: "Large Coca-Cola", item2: "Campbell’s Soup Cans" },
+      { theme: "Pop Art", creator: "Andy Warhol", movement1: "Pop Art américain", movement2: "Sérialité / icône médiatique", item1: "Marilyn", item2: "Avant-Après" },
+      { theme: "Land Art", creator: "Walter De Maria", movement1: "Land Art", movement2: "Earthwork", item1: "A Mile Long Drawing", item2: "The Lightning Field" },
+      { theme: "Land Art", creator: "Walter De Maria", movement1: "Land Art", movement2: "Installation de terre", item1: "Earth Room", item2: "Darmstadt Earth Room" },
+      { theme: "Land Art", creator: "Michael Heizer", movement1: "Land Art", movement2: "Earthwork / excavation", item1: "Double Negative", item2: "—" },
+      { theme: "Land Art", creator: "Robert Smithson", movement1: "Land Art", movement2: "Site / non-site", item1: "Spiral Jetty", item2: "Non-site, Franklin, New Jersey" },
+      { theme: "Land Art", creator: "Nancy Holt", movement1: "Land Art", movement2: "Art environnemental", item1: "Sun Tunnels", item2: "—" },
+      { theme: "Land Art", creator: "Dennis Oppenheim", movement1: "Land Art", movement2: "Trace / intervention éphémère", item1: "Tableau négatif", item2: "—" },
+      { theme: "Land Art", creator: "Richard Long", movement1: "Land Art", movement2: "Marche / trace", item1: "A Line Made by Walking", item2: "—" },
+      { theme: "Land Art", creator: "Jan Dibbets", movement1: "Land Art européen", movement2: "Perspective / photographie", item1: "Objet de marée de 12 heures avec correction de perspective", item2: "—" },
+      { theme: "Land Art", creator: "Christo & Jeanne-Claude", movement1: "Land Art", movement2: "Installation monumentale temporaire", item1: "Wrapped Coast", item2: "Running Fence" },
+      { theme: "Land Art", creator: "Agnes Denes", movement1: "Land Art", movement2: "Art écologique", item1: "Wheatfield — A Confrontation", item2: "—" },
+      { theme: "Détournement et hommage", creator: "Léonard de Vinci", movement1: "Renaissance", movement2: "Œuvre-source", item1: "La Joconde", item2: "La Cène" },
+      { theme: "Détournement et hommage", creator: "Marcel Duchamp", movement1: "Dadaïsme", movement2: "Ready-made", item1: "Fontaine", item2: "L.H.O.O.Q." },
+      { theme: "Détournement et hommage", creator: "Jean-Michel Basquiat", movement1: "Néo-expressionnisme", movement2: "Détournement", item1: "La Joconde", item2: "—" },
+      { theme: "Détournement et hommage", creator: "Sherrie Levine", movement1: "Appropriation Art", movement2: "Reprise critique", item1: "Fountain (After Marcel Duchamp)", item2: "—" },
+      { theme: "Détournement et hommage", creator: "Kathleen Gilje", movement1: "Appropriation", movement2: "Détournement religieux", item1: "Sant’Orinale / Saint Urinal", item2: "—" },
+      { theme: "Détournement et hommage", creator: "Mary Beth Edelson", movement1: "Art féministe", movement2: "Appropriation", item1: "Some Living American Women Artists", item2: "—" },
+      { theme: "Détournement et hommage", creator: "David LaChapelle", movement1: "Photographie contemporaine", movement2: "Culture populaire / citation", item1: "Jesus is my Homeboy: Last Supper", item2: "—" },
+      { theme: "Détournement et hommage", creator: "Charles Sykes", movement1: "Design automobile", movement2: "Hommage antique", item1: "Spirit of Ecstasy", item2: "—" },
+      { theme: "Détournement et hommage", creator: "Beyoncé & Jay-Z", movement1: "Culture populaire", movement2: "Citation muséale", item1: "Clip APESHIT", item2: "—" },
+      { theme: "Détournement et hommage", creator: "Kendell Geers", movement1: "Art contemporain", movement2: "Détournement / langage", item1: "Cadavre exquis", item2: "—" },
+      { theme: "Détournement et hommage", creator: "Édouard Manet", movement1: "Modernité picturale", movement2: "Œuvre-source", item1: "Le Déjeuner sur l’herbe", item2: "—" },
+      { theme: "Détournement et hommage", creator: "Daniel Spoerri", movement1: "Nouveau Réalisme", movement2: "Archéologie artistique", item1: "Le Déjeuner sous l’herbe", item2: "—" },
+      { theme: "Détournement et hommage", creator: "Mickalene Thomas", movement1: "Art contemporain", movement2: "Relecture féministe / postcoloniale", item1: "Le Déjeuner sur l’herbe : les trois femmes noires", item2: "—" },
+      { theme: "Détournement et hommage", creator: "Yves Klein", movement1: "Nouveau Réalisme", movement2: "Performance / photomontage", item1: "Le Saut dans le vide", item2: "—" },
+      { theme: "Détournement et hommage", creator: "Lou Chavepayre", movement1: "Art contemporain", movement2: "Reprise / hommage", item1: "Reprise du Saut dans le vide", item2: "—" },
+      { theme: "Le corps comme outil de création", creator: "Murakami Saburō", movement1: "Gutaï", movement2: "Performance", item1: "Passage / Traversant les écrans de papier", item2: "—" },
+      { theme: "Le corps comme outil de création", creator: "Atsuko Tanaka", movement1: "Gutaï", movement2: "Performance lumineuse", item1: "Denkifuku / Robe électrique", item2: "—" },
+      { theme: "Le corps comme outil de création", creator: "Allan Kaprow", movement1: "Happening", movement2: "Art-performance", item1: "18 Happenings in Six Parts", item2: "Rearrangeable Panels" },
+      { theme: "Le corps comme outil de création", creator: "Jean-Jacques Lebel", movement1: "Happening européen", movement2: "Performance collective", item1: "L’Enterrement de la Chose de Tinguely", item2: "—" },
+      { theme: "Le corps comme outil de création", creator: "Jean Tinguely", movement1: "Nouveau Réalisme", movement2: "Machine / objet", item1: "La Chose", item2: "—" },
+      { theme: "La lumière", creator: "László Moholy-Nagy", movement1: "New Bauhaus", movement2: "Photographie expérimentale", item1: "Neon Signs, Chicago", item2: "—" },
+      { theme: "La lumière", creator: "Gyula Kosice", movement1: "MADI", movement2: "Art lumineux", item1: "Estructura lumínica Madí 6", item2: "Composition Madi néon n°3" },
+      { theme: "La lumière", creator: "Lucio Fontana", movement1: "Spatialisme", movement2: "Art lumineux", item1: "Structure en néon pour la IXe Triennale de Milan", item2: "—" },
+      { theme: "La lumière", creator: "Atsuko Tanaka", movement1: "Gutaï", movement2: "Performance lumineuse", item1: "Denkifuku / Robe électrique", item2: "—" },
+      { theme: "La lumière", creator: "Dan Flavin", movement1: "Minimalisme", movement2: "Art lumineux", item1: "Diagonal of May 25, 1963", item2: "Monument for V. Tatlin" },
+      { theme: "La lumière", creator: "François Morellet", movement1: "Art cinétique / GRAV", movement2: "Art lumineux / protocole", item1: "Néons 0°, 45°, 90°, 135° avec 4 rythmes interférents", item2: "L’Avalanche" },
+      { theme: "La lumière", creator: "François Morellet", movement1: "Art lumineux", movement2: "Art urbain", item1: "De temps en temps", item2: "—" },
+      { theme: "La lumière", creator: "Daniel Buren", movement1: "Art in situ", movement2: "Art urbain lumineux", item1: "Les Anneaux", item2: "—" },
+      { theme: "La lumière", creator: "Patrick Bouchain", movement1: "Architecture / scénographie", movement2: "Art urbain", item1: "Les Anneaux", item2: "—" },
+      { theme: "La lumière", creator: "Bruce Nauman", movement1: "Art conceptuel", movement2: "Écriture en néon", item1: "Window or Wall Sign", item2: "Violins Violence Silence" },
+      { theme: "La lumière", creator: "Joseph Kosuth", movement1: "Art conceptuel", movement2: "Mise en abyme", item1: "Neon", item2: "—" },
+      { theme: "La lumière", creator: "Carlos Cruz-Diez", movement1: "Art cinétique", movement2: "Environnement lumineux", item1: "Chromosaturation", item2: "—" }
+    ];
+
+    const gameConfigs = {
+      architecture: {
+        name: "Architecture",
+        rows: architectureRows,
+        itemSingular: "bâtiment",
+        itemPlural: "bâtiments",
+        questionLabel: "Bâtiment à identifier :",
+        creatorLabel: "Architecte",
+        creatorPlaceholder: "Ex. Auguste Perret",
+        otherLabel: "Autre bâtiment associé",
+        otherPlaceholder: "Ex. Notre-Dame du Raincy, ou un autre bâtiment que tu connais",
+        themeOrder: ["Béton", "Acier", "Pays nordiques", "Japon", "Iran"],
+        simplifyMovement: simplifyArchitectureMovement
+      },
+      art: {
+        name: "Histoire de l’art",
+        rows: artRows,
+        itemSingular: "œuvre",
+        itemPlural: "œuvres",
+        questionLabel: "Œuvre à identifier :",
+        creatorLabel: "Artiste",
+        creatorPlaceholder: "Ex. Jackson Pollock",
+        otherLabel: "Autre œuvre associée",
+        otherPlaceholder: "Ex. One: Number 31, 1950, ou une autre œuvre que tu connais",
+        themeOrder: ["Expressionnisme abstrait américain", "Pop Art", "Land Art", "Détournement et hommage", "Le corps comme outil de création", "La lumière"],
+        simplifyMovement: simplifyArtMovement
+      }
+    };
+
+    let activeGame = "architecture";
+    let activeTheme = "all";
+    let questions = [];
+    let currentQuestion = null;
+    let total = 0;
+    let correct = 0;
+
+    const themeSelect = document.getElementById("themeAnswer");
+    const movementSelect = document.getElementById("movementAnswer");
+    const creatorInput = document.getElementById("creatorAnswer");
+    const otherItemInput = document.getElementById("otherItemAnswer");
+    const questionItem = document.getElementById("questionItem");
+    const result = document.getElementById("result");
+    const score = document.getElementById("score");
+
+    function cleanValue(value) {
+      return value && value.trim() !== "—" ? value.trim() : "";
+    }
+
+    function normalize(text) {
+      return String(text || "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[’']/g, " ")
+        .replace(/&/g, " et ")
+        .replace(/œ/g, "oe")
+        .replace(/ø/g, "o")
+        .replace(/ō/g, "o")
+        .replace(/ū/g, "u")
+        .replace(/[^a-z0-9]+/g, " ")
+        .trim();
+    }
+
+    function simplifyArchitectureMovement(movement, theme) {
+      const raw = cleanValue(movement);
+      if (!raw) return "";
+      const n = normalize(raw);
+      const themeName = normalize(theme);
+
+      if (n === themeName) return "";
+      if (["beton", "acier", "coques", "ossature", "lumiere", "acier verre", "bois lumiere", "capsules", "technologie", "fluidite", "structure", "tours", "monuments", "cour jardin", "espace public", "ville organisme", "distribution moderne", "grande agence", "monumentalite", "theorie", "lecture de katsura", "mediateur occidental", "influence occidentale", "influence francaise", "transfert europe iran", "identite nationale", "international", "architecture technologique", "architecture naturelle"].includes(n)) return "";
+
+      if (n.includes("modernisme") || n.includes("moderne") || n.includes("modernite") || n.includes("international") || n.includes("technologique")) return "Modernisme";
+      if (n.includes("tradition") || n.includes("patrimoine") || n.includes("typologie traditionnelle")) return "Tradition";
+      if (n.includes("rationaliste") || n.includes("rationalisme")) return "Rationalisme";
+      if (n.includes("minimaliste") || n.includes("minimalisme")) return "Minimalisme";
+      if (n.includes("structurel") || n.includes("structuralisme")) return "Structuralisme";
+      if (n.includes("fonctionnalisme")) return "Fonctionnalisme";
+      if (n.includes("organique") || n.includes("organicisme")) return "Organicisme";
+      if (n.includes("vernaculaire")) return "Vernaculaire";
+      if (n.includes("corbuseisme")) return "Corbuséisme";
+      if (n.includes("brutalisme")) return "Brutalisme";
+      if (n.includes("bauhaus")) return "Bauhaus";
+      if (n.includes("metabolisme") && !n.includes("post")) return "Métabolisme";
+      if (n.includes("post metabolisme")) return "Post-métabolisme";
+      if (n.includes("abstraction")) return "Abstraction";
+      if (n.includes("expression") || n.includes("expressionnisme")) return "Expressionnisme";
+      if (n.includes("prefabrication")) return "Préfabrication";
+      if (n.includes("neoclassicisme")) return "Néoclassicisme";
+      if (n.includes("religieux")) return "Religieux";
+      if (n.includes("japonisme")) return "Japonisme";
+      if (n.includes("eclectisme") || n.includes("irano europeen")) return "Éclectisme";
+      if (n.includes("art deco")) return "Art déco";
+      if (n.includes("symbole national")) return "Symbolisme";
+      return raw;
+    }
+
+    function simplifyArtMovement(movement, theme) {
+      const raw = cleanValue(movement);
+      if (!raw) return "";
+      const n = normalize(raw);
+      const themeName = normalize(theme);
+
+      if (n === themeName) return "";
+      if (n.includes("expressionnisme abstrait americain")) return "";
+      if (n === "land art" || n === "land art europeen") return "";
+      if (n.includes("deuxieme generation")) return "";
+      if (n.includes("reference pour")) return "";
+      if (n.includes("culture de masse")) return "";
+      if (n.includes("culture populaire")) return "";
+      if (n.includes("icone mediatique")) return "";
+      if (n.includes("art contemporain")) return "";
+
+      if (n.includes("action painting")) return "Action Painting";
+      if (n.includes("color field")) return "Color Field";
+      if (n.includes("abstraction lyrique")) return "Abstraction lyrique";
+      if (n.includes("impressionnisme")) return "Impressionnisme";
+      if (n.includes("modernisme") || n.includes("modernite picturale")) return "Moderne";
+      if (n.includes("entre figuration")) return "Figuration / abstraction";
+
+      if (n.includes("pop art britannique")) return "Pop Art britannique";
+      if (n.includes("pop art americain")) return "Pop Art américain";
+      if (n.includes("independent group")) return "Independent Group";
+      if (n.includes("collage")) return "Collage";
+      if (n.includes("bande dessinee") || n.includes("benday")) return "Bande dessinée";
+      if (n.includes("publicitaire")) return "Publicité";
+      if (n.includes("serigraphie")) return "Sérigraphie";
+      if (n.includes("serialite")) return "Sérialité";
+
+      if (n.includes("earthwork") || n.includes("excavation")) return "Earthwork";
+      if (n.includes("installation")) return "Installation";
+      if (n.includes("site non site")) return "Site / non-site";
+      if (n.includes("environnemental") || n.includes("ecologique")) return "Environnement";
+      if (n.includes("trace")) return "Trace";
+      if (n.includes("marche")) return "Marche";
+      if (n.includes("perspective")) return "Perspective";
+
+      if (n.includes("renaissance")) return "Renaissance";
+      if (n.includes("dadaisme")) return "Dadaïsme";
+      if (n.includes("ready made")) return "Ready-made";
+      if (n.includes("neo expressionnisme")) return "Néo-expressionnisme";
+      if (n.includes("appropriation")) return "Appropriation";
+      if (n.includes("hommage") || n.includes("reprise") || n.includes("citation museale")) return "Hommage";
+      if (n.includes("detournement")) return "Détournement";
+      if (n.includes("feministe") || n.includes("postcoloniale")) return "Féminisme";
+      if (n.includes("photographie")) return "Photographie";
+      if (n.includes("design")) return "Design";
+      if (n.includes("nouveau realisme")) return "Nouveau Réalisme";
+      if (n.includes("performance") || n.includes("photomontage") || n.includes("collective")) return "Performance";
+      if (n.includes("oeuvre source")) return "Œuvre-source";
+
+      if (n.includes("gutai")) return "Gutaï";
+      if (n.includes("happening")) return "Happening";
+      if (n.includes("machine") || n.includes("objet")) return "Machine";
+      if (n.includes("new bauhaus")) return "New Bauhaus";
+      if (n.includes("madi")) return "MADI";
+      if (n.includes("spatialisme")) return "Spatialisme";
+      if (n.includes("minimalisme")) return "Minimalisme";
+      if (n.includes("grav")) return "GRAV";
+      if (n.includes("cinetique")) return "Cinétisme";
+      if (n.includes("protocole")) return "Protocole";
+      if (n.includes("in situ")) return "In situ";
+      if (n.includes("scenographie") || n.includes("architecture")) return "Scénographie";
+      if (n.includes("conceptuel")) return "Conceptuel";
+      if (n.includes("neon") || n.includes("lumineux") || n.includes("mise en abyme")) return "Néon";
+      if (n.includes("urbain")) return "Urbain";
+      return raw;
+    }
+
+    function levenshtein(a, b) {
+      a = normalize(a);
+      b = normalize(b);
+      const matrix = Array.from({ length: b.length + 1 }, (_, i) => [i]);
+      for (let j = 0; j <= a.length; j++) matrix[0][j] = j;
+      for (let i = 1; i <= b.length; i++) {
+        for (let j = 1; j <= a.length; j++) {
+          matrix[i][j] = b[i - 1] === a[j - 1]
+            ? matrix[i - 1][j - 1]
+            : Math.min(matrix[i - 1][j - 1] + 1, matrix[i][j - 1] + 1, matrix[i - 1][j] + 1);
+        }
+      }
+      return matrix[b.length][a.length];
+    }
+
+    function isCloseEnough(answer, acceptedValues) {
+      const user = normalize(answer);
+      if (!user) return false;
+      return acceptedValues.some(value => {
+        const target = normalize(value);
+        if (!target) return false;
+        if (user === target) return true;
+        if (target.includes(user) && user.length >= 5) return true;
+        if (user.includes(target) && target.length >= 5) return true;
+        const distance = levenshtein(user, target);
+        const tolerance = target.length <= 8 ? 1 : target.length <= 16 ? 2 : 3;
+        return distance <= tolerance;
+      });
+    }
+
+    function unique(values) {
+      return [...new Set(values.filter(Boolean))];
+    }
+
+    function getConfig() {
+      return gameConfigs[activeGame];
+    }
+
+    function getAllThemes() {
+      const config = getConfig();
+      const themes = unique(config.rows.map(row => row.theme));
+      return config.themeOrder.filter(theme => themes.includes(theme));
+    }
+
+    function getFilteredRows() {
+      const rows = getConfig().rows;
+      if (activeTheme === "all") return rows;
+      return rows.filter(row => row.theme === activeTheme);
+    }
+
+    function getSimplifiedMovements(sourceRows) {
+      const config = getConfig();
+      return unique(sourceRows.flatMap(row => [
+        config.simplifyMovement(row.movement1, row.theme),
+        config.simplifyMovement(row.movement2, row.theme)
+      ])).sort((a, b) => a.localeCompare(b, "fr"));
+    }
+
+    function makeQuestionsFromRows(sourceRows) {
+      const config = getConfig();
+      const map = new Map();
+      sourceRows.forEach(row => {
+        [cleanValue(row.item1), cleanValue(row.item2)].forEach(item => {
+          if (!item) return;
+          if (!map.has(item)) {
+            map.set(item, { item, themes: [], creators: [], movements: [], otherItems: [] });
+          }
+          const q = map.get(item);
+          q.themes.push(row.theme);
+          q.creators.push(row.creator);
+          q.movements.push(config.simplifyMovement(row.movement1, row.theme), config.simplifyMovement(row.movement2, row.theme));
+          const other = cleanValue(row.item1) === item ? cleanValue(row.item2) : cleanValue(row.item1);
+          if (other) q.otherItems.push(other);
+        });
+      });
+      return Array.from(map.values()).map(q => ({
+        item: q.item,
+        themes: unique(q.themes),
+        creators: unique(q.creators),
+        movements: unique(q.movements),
+        otherItems: unique(q.otherItems)
+      })).filter(q => q.movements.length > 0);
+    }
+
+    function fillSelect(select, values, placeholder) {
+      select.innerHTML = "";
+      const first = document.createElement("option");
+      first.value = "";
+      first.textContent = placeholder;
+      select.appendChild(first);
+      values.forEach(value => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = value;
+        select.appendChild(option);
+      });
+    }
+
+    function resetScore() {
+      total = 0;
+      correct = 0;
+      score.textContent = "Score : 0 / 0";
+    }
+
+    function buildModeButtons() {
+      const container = document.getElementById("modeButtons");
+      container.innerHTML = "";
+      const modes = ["all", ...getAllThemes()];
+      modes.forEach(mode => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "choice-button";
+        button.textContent = mode === "all" ? "Tout mélanger" : mode;
+        button.addEventListener("click", () => {
+          activeTheme = mode;
+          resetScore();
+          refreshGame();
+        });
+        container.appendChild(button);
+      });
+    }
+
+    function updateGameButtons() {
+      document.getElementById("architectureGameButton").classList.toggle("active", activeGame === "architecture");
+      document.getElementById("artGameButton").classList.toggle("active", activeGame === "art");
+      document.getElementById("gameInfo").textContent = `Jeu actuel : ${getConfig().name}`;
+    }
+
+    function updateModeButtons() {
+      document.querySelectorAll("#modeButtons .choice-button").forEach(button => {
+        const isActive = button.textContent === "Tout mélanger" ? activeTheme === "all" : button.textContent === activeTheme;
+        button.classList.toggle("active", isActive);
+      });
+      document.getElementById("modeInfo").textContent = activeTheme === "all" ? "Mode actuel : tout mélangé" : `Mode actuel : ${activeTheme}`;
+    }
+
+    function updateLabels() {
+      const config = getConfig();
+      document.getElementById("questionLabel").textContent = config.questionLabel;
+      document.getElementById("creatorLabel").textContent = config.creatorLabel;
+      creatorInput.placeholder = config.creatorPlaceholder;
+      document.getElementById("otherItemLabel").innerHTML = `${config.otherLabel} <span class="small">(entraînement libre, non noté)</span>`;
+      otherItemInput.placeholder = config.otherPlaceholder;
+    }
+
+    function updateSelectsForMode(sourceRows) {
+      const themes = activeTheme === "all" ? getAllThemes() : [activeTheme];
+      const movements = getSimplifiedMovements(sourceRows);
+      fillSelect(themeSelect, themes, activeTheme === "all" ? "Choisir un thème" : "Thème sélectionné");
+      fillSelect(movementSelect, movements, "Choisir un mouvement simplifié");
+    }
+
+    function refreshGame() {
+      const sourceRows = getFilteredRows();
+      questions = makeQuestionsFromRows(sourceRows);
+      updateGameButtons();
+      updateModeButtons();
+      updateLabels();
+      updateSelectsForMode(sourceRows);
+      newQuestion();
+    }
+
+    function newQuestion() {
+      if (!questions.length) {
+        questionItem.textContent = "Aucune question disponible pour ce mode.";
+        return;
+      }
+      currentQuestion = questions[Math.floor(Math.random() * questions.length)];
+      questionItem.textContent = currentQuestion.item;
+      themeSelect.value = activeTheme === "all" ? "" : activeTheme;
+      movementSelect.value = "";
+      creatorInput.value = "";
+      otherItemInput.value = "";
+      result.style.display = "none";
+      result.innerHTML = "";
+    }
+
+    function formatList(values) {
+      if (!values.length) return "aucun";
+      return values.join(" / ");
+    }
+
+    function checkAnswer() {
+      const config = getConfig();
+      const themeOk = currentQuestion.themes.includes(themeSelect.value);
+      const creatorOk = isCloseEnough(creatorInput.value, currentQuestion.creators);
+      const movementOk = currentQuestion.movements.includes(movementSelect.value);
+      const allOk = themeOk && creatorOk && movementOk;
+      total += 1;
+      if (allOk) correct += 1;
+
+      const userOtherItem = otherItemInput.value.trim();
+      const userOtherItemLine = userOtherItem ? `<p>📝 <strong>Ta proposition libre :</strong> ${userOtherItem}</p>` : "";
+
+      result.style.display = "block";
+      result.innerHTML = `
+        <p>${allOk ? "<span class='good'>Tout est bon pour les éléments notés !</span>" : "<span class='bad'>Il y a une ou plusieurs erreurs dans les éléments notés.</span>"}</p>
+        <p>${themeOk ? "✅" : "❌"} <strong>Thème :</strong> ${formatList(currentQuestion.themes)}</p>
+        <p>${creatorOk ? "✅" : "❌"} <strong>${config.creatorLabel} :</strong> ${formatList(currentQuestion.creators)}</p>
+        <p>${movementOk ? "✅" : "❌"} <strong>Mouvement accepté :</strong> ${formatList(currentQuestion.movements)}</p>
+        ${userOtherItemLine}
+        <p>ℹ️ <strong>Autre ${config.itemSingular} dans la base :</strong> ${formatList(currentQuestion.otherItems)}</p>
+      `;
+      score.textContent = `Score : ${correct} / ${total}`;
+    }
+
+    document.getElementById("architectureGameButton").addEventListener("click", () => {
+      activeGame = "architecture";
+      activeTheme = "all";
+      resetScore();
+      buildModeButtons();
+      refreshGame();
+    });
+
+    document.getElementById("artGameButton").addEventListener("click", () => {
+      activeGame = "art";
+      activeTheme = "all";
+      resetScore();
+      buildModeButtons();
+      refreshGame();
+    });
+
+    document.getElementById("checkButton").addEventListener("click", checkAnswer);
+    document.getElementById("nextButton").addEventListener("click", newQuestion);
+
+    buildModeButtons();
+    refreshGame();
+  </script>
+</body>
+</html>
